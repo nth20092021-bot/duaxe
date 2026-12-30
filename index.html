@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Race Picker — Đua Xe &amp; Ô Chữ</title>
+    <script>
+      (function () {
+        var ua = navigator.userAgent || '';
+        var params = new URLSearchParams(window.location.search);
+        var testApp = params.get('testInApp');
+        var isZalo = /zalo/i.test(ua) || testApp === 'zalo';
+        var isMess = /fban|fbav|fb_iab|messenger/i.test(ua) || testApp === 'messenger';
+        if (!isZalo && !isMess) return;
+
+        var appName = isZalo ? 'Zalo' : 'Messenger';
+        var isAndroid = /android/i.test(ua);
+        var isIOS = /iphone|ipad|ipod/i.test(ua);
+        var url = window.location.href;
+        var scheme = window.location.protocol.replace(':', '') === 'http' ? 'http' : 'https';
+        var withoutScheme = url.replace(/^https?:\/\//i, '');
+        var androidIntent =
+          'intent://' +
+          withoutScheme +
+          '#Intent;scheme=' +
+          scheme +
+          ';package=com.android.chrome;S.browser_fallback_url=' +
+          encodeURIComponent(url) +
+          ';end';
+        var iosChrome = url
+          .replace(/^https:\/\//i, 'googlechromes://')
+          .replace(/^http:\/\//i, 'googlechrome://');
+
+        var targetOpenUrl = isAndroid ? androidIntent : isIOS ? iosChrome : url;
+
+        function tryAutoOpen() {
+          if (testApp) return;
+          try {
+            if (sessionStorage.getItem('rp_chrome_redirected') === '1') return;
+            sessionStorage.setItem('rp_chrome_redirected', '1');
+          } catch (e) {}
+          window.location.href = targetOpenUrl;
+        }
+
+        tryAutoOpen();
+
+        function renderGuard() {
+          document.documentElement.style.overflow = 'hidden';
+          var overlay = document.createElement('div');
+          overlay.id = 'inapp-guard';
+          overlay.setAttribute('role', 'alertdialog');
+          overlay.setAttribute('aria-modal', 'true');
+          overlay.style.cssText = [
+            'position:fixed',
+            'inset:0',
+            'z-index:99999',
+            'display:flex',
+            'align-items:center',
+            'justify-content:center',
+            'padding:20px',
+            'min-height:100dvh',
+            'background:linear-gradient(180deg,#1e4fa3 0%,#4a8fd9 45%,#f6cda0 100%)',
+            'font-family:"Segoe UI",system-ui,-apple-system,sans-serif',
+            'box-sizing:border-box',
+          ].join(';');
+
+          overlay.innerHTML =
+            '<div style="width:min(420px,100%);background:rgba(15,23,42,0.92);color:#f8fafc;border:2px solid rgba(255,255,255,0.28);border-radius:24px;padding:28px 24px;text-align:center;box-shadow:0 24px 60px rgba(15,23,42,0.45);">' +
+            '<div style="display:inline-block;padding:6px 14px;border-radius:999px;background:rgba(245,158,11,0.2);border:1px solid #f59e0b;color:#fde047;font-size:13px;font-weight:800;margin-bottom:14px;">Đang mở trong ' +
+            appName +
+            '</div>' +
+            '<h1 style="margin:0 0 10px;font-size:24px;line-height:1.25;font-weight:900;">Vui lòng mở bằng Google Chrome</h1>' +
+            '<p style="margin:0 0 18px;font-size:15px;line-height:1.5;color:#cbd5e1;">Trình duyệt trong ' +
+            appName +
+            ' không hỗ trợ mượt trò chơi 3D này. Vui lòng thoát ra và mở bằng Chrome:</p>' +
+            '<ol style="margin:0 0 22px;padding:14px 16px 14px 34px;border-radius:14px;background:rgba(255,255,255,0.08);text-align:left;font-size:14px;line-height:1.65;color:#f1f5f9;">' +
+            '<li>Chạm biểu tượng <strong>⋯</strong> ở góc trên phải</li>' +
+            '<li>Chọn <strong>“Mở bằng trình duyệt”</strong> hoặc <strong>“Mở trong Chrome”</strong></li>' +
+            '</ol>' +
+            '<button id="inapp-open-chrome" type="button" style="width:100%;min-height:52px;border:0;border-radius:14px;background:linear-gradient(180deg,#facc15 0%,#f59e0b 100%);color:#0f172a;font:inherit;font-size:16px;font-weight:900;cursor:pointer;margin-bottom:10px;">Mở bằng Chrome ngay</button>' +
+            '<button id="inapp-copy-link" type="button" style="width:100%;min-height:48px;border:1.5px solid rgba(255,255,255,0.35);border-radius:14px;background:rgba(255,255,255,0.12);color:#ffffff;font:inherit;font-size:15px;font-weight:700;cursor:pointer;">Sao chép link</button>' +
+            '<p id="inapp-copy-msg" style="margin:10px 0 0;min-height:18px;font-size:13px;color:#86efac;font-weight:700;"></p>' +
+            '</div>';
+
+          document.body.innerHTML = '';
+          document.body.appendChild(overlay);
+
+          var openBtn = document.getElementById('inapp-open-chrome');
+          var copyBtn = document.getElementById('inapp-copy-link');
+          var copyMsg = document.getElementById('inapp-copy-msg');
+
+          openBtn.addEventListener('click', function () {
+            window.location.href = targetOpenUrl;
+          });
+
+          copyBtn.addEventListener('click', function () {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(url).then(
+                function () {
+                  copyMsg.textContent = 'Đã sao chép link! Hãy dán vào Chrome.';
+                },
+                function () {
+                  copyMsg.textContent = 'Hãy nhấn giữ thanh địa chỉ để sao chép link.';
+                }
+              );
+            } else {
+              var ta = document.createElement('textarea');
+              ta.value = url;
+              ta.style.position = 'fixed';
+              ta.style.opacity = '0';
+              document.body.appendChild(ta);
+              ta.select();
+              try {
+                document.execCommand('copy');
+                copyMsg.textContent = 'Đã sao chép link! Hãy dán vào Chrome.';
+              } catch (e) {
+                copyMsg.textContent = 'Hãy nhấn giữ thanh địa chỉ để sao chép link.';
+              }
+              document.body.removeChild(ta);
+            }
+          });
+        }
+
+        if (document.body) {
+          renderGuard();
+        } else {
+          document.addEventListener('DOMContentLoaded', renderGuard);
+        }
+        window.__INAPP_BLOCKED__ = true;
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="app">
+      <nav id="mode-switcher" class="mode-switcher" aria-label="Chọn chế độ trò chơi">
+        <button id="tab-race" class="mode-tab is-active" type="button" aria-pressed="true">🏎️ Đua xe</button>
+        <button id="tab-crossword" class="mode-tab" type="button" aria-pressed="false">🔤 Ô chữ</button>
+      </nav>
+      <div id="scene-root" aria-label="Cảnh đường đua 2.5D"></div>
+      <div id="crossword-root" class="crossword-root" hidden></div>
+      <div id="ui-root"></div>
+    </div>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
